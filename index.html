@@ -37,9 +37,12 @@
   .chip.on .n{color:#ffd9bd}
   .count{color:var(--muted); font-size:14px; margin:18px 0 10px}
   .count button{background:none; border:none; color:var(--accent); font-size:14px; cursor:pointer; padding:0}
-  .card{background:var(--card); border:1px solid var(--line); border-radius:14px;
+  .card{background:var(--card); border:1px solid var(--line); border-radius:14px; position:relative;
         padding:14px 16px; margin-bottom:12px; box-shadow:0 1px 2px rgba(90,55,20,.05)}
-  .card h2{margin:0 0 4px; font-size:18px; line-height:1.3}
+  .card h2{margin:0 0 4px; font-size:18px; line-height:1.3; padding-right:46px}
+  .star{position:absolute; top:6px; right:6px; width:46px; height:46px; border:none; background:none;
+        font-size:27px; line-height:1; color:#cdbfa9; cursor:pointer; padding:0; border-radius:10px}
+  .star.on{color:#e9a13b}
   .meta{color:var(--muted); font-size:13px; margin-bottom:8px}
   .tags{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px}
   .tag{background:var(--accent-soft); color:var(--accent); font-size:12px; font-weight:600;
@@ -56,10 +59,10 @@
 <body>
 <header>
   <h1>Jamie's <span class="box">Recipe Box</span></h1>
-  <p class="sub">68 recipes &middot; search by dish or ingredient, or tap a tag</p>
+  <p class="sub">68 recipes &middot; search by dish or ingredient, tap a tag, or &#9734; a favorite</p>
   <input id="q" class="search" type="search" placeholder="Search recipes or ingredients&hellip;" autocomplete="off">
   <div class="group-label">Browse by tag</div>
-  <div class="chips" id="tagChips"></div>
+  <div class="chips" id="tagChips"><button class="chip" id="favChip" type="button">&#9733; Favorites<span class="n" id="favCount">0</span></button></div>
   <div class="group-label">Source</div>
   <div class="chips" id="srcChips"></div>
 </header>
@@ -74,7 +77,11 @@ const RECIPES = [{"name": "Sheet Pan Panko Chicken with Squash, Brussels Sprouts
 const TAG_ORDER = ["Italian","Asian","Greek & Mediterranean","Mexican & Latin","Indian","French",
   "Dessert","Breakfast","Soup","Pasta & Noodles","Salad","Sandwich","Pizza & Flatbread",
   "Seafood","Chicken","Beef","Pork","Vegetarian"];
-const state = { q:"", tag:null, src:null };
+const state = { q:"", tag:null, src:null, fav:false };
+const FAV_KEY = "recipebox-favorites";
+let favs = new Set();
+try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]")); } catch(e) { favs = new Set(); }
+function saveFavs(){ try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch(e) {} }
 
 function srcCat(r){
   const s = (r.source||"").toLowerCase();
@@ -108,8 +115,19 @@ Object.keys(srcCounts).sort().forEach(s => {
   srcChips.appendChild(b);
 });
 document.getElementById("q").addEventListener("input", e => { state.q = e.target.value.trim().toLowerCase(); render(); });
+const favChip = document.getElementById("favChip");
+favChip.onclick = () => { state.fav = !state.fav; render(); };
+document.getElementById("list").addEventListener("click", e => {
+  const b = e.target.closest(".star");
+  if (!b) return;
+  const r = RECIPES[+b.dataset.idx];
+  if (!r) return;
+  if (favs.has(r.name)) favs.delete(r.name); else favs.add(r.name);
+  saveFavs(); render();
+});
 
 function matches(r){
+  if (state.fav && !favs.has(r.name)) return false;
   if (state.tag && !(r.tags||[]).includes(state.tag)) return false;
   if (state.src && srcCat(r) !== state.src) return false;
   if (state.q){
@@ -119,25 +137,35 @@ function matches(r){
   return true;
 }
 function render(){
-  document.querySelectorAll("#tagChips .chip").forEach(c => c.classList.toggle("on", c.dataset.tag===state.tag));
+  document.querySelectorAll("#tagChips .chip[data-tag]").forEach(c => c.classList.toggle("on", c.dataset.tag===state.tag));
   document.querySelectorAll("#srcChips .chip").forEach(c => c.classList.toggle("on", c.dataset.src===state.src));
+  favChip.classList.toggle("on", state.fav);
+  document.getElementById("favCount").textContent = favs.size;
   const list = document.getElementById("list");
   const hits = RECIPES.filter(matches);
-  const active = state.tag || state.src || state.q;
+  const active = state.tag || state.src || state.q || state.fav;
   document.getElementById("count").innerHTML =
     "Showing " + hits.length + " of " + RECIPES.length + " recipes" +
     (active ? ' &middot; <button id="clear">Clear filters</button>' : "");
   const clr = document.getElementById("clear");
-  if (clr) clr.onclick = () => { state.tag=null; state.src=null; state.q=""; document.getElementById("q").value=""; render(); };
-  document.getElementById("empty").hidden = hits.length > 0;
+  if (clr) clr.onclick = () => { state.tag=null; state.src=null; state.q=""; state.fav=false; document.getElementById("q").value=""; render(); };
+  const emptyEl = document.getElementById("empty");
+  emptyEl.hidden = hits.length > 0;
+  emptyEl.textContent = (state.fav && favs.size === 0)
+    ? "No favorites yet \u2014 tap the \u2606 on any recipe to star it."
+    : "No recipes match \u2014 try a different search or tap a tag to clear it.";
   list.innerHTML = hits.map(r => {
+    const idx = RECIPES.indexOf(r);
+    const isFav = favs.has(r.name);
+    const star = '<button class="star' + (isFav ? " on" : "") + '" data-idx="' + idx +
+      '" type="button" aria-label="Toggle favorite" aria-pressed="' + isFav + '">' + (isFav ? "\u2605" : "\u2606") + '</button>';
     const meta = [esc(r.source), r.date ? esc(r.date) : ""].filter(Boolean).join(" &middot; ");
     const tags = (r.tags||[]).map(t => '<span class="tag">' + esc(t) + '</span>').join("");
     const ing = r.ingredients
       ? '<details class="ing"><summary>Ingredients</summary><p>' + esc(r.ingredients) + '</p></details>' : "";
     const card = r.card
       ? '<a class="cardlink" href="' + esc(r.card) + '" target="_blank" rel="noopener">View recipe card</a>' : "";
-    return '<article class="card"><h2>' + esc(r.name) + '</h2>' +
+    return '<article class="card">' + star + '<h2>' + esc(r.name) + '</h2>' +
       (meta ? '<div class="meta">' + meta + '</div>' : "") +
       (tags ? '<div class="tags">' + tags + '</div>' : "") + ing + card + '</article>';
   }).join("");
