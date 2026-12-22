@@ -18,6 +18,11 @@ Overnight French Toasts, and Cheesecake Supreme).
   Mexican & Latin, Indian, Dessert, Breakfast, Soup, Pasta & Noodles, Seafood,
   Chicken, Beef, Pork, Vegetarian…) to narrow the list. Tap again to clear.
 - **Source filter** — Blue Apron, HelloFresh, or Personal.
+- **Favorites** — tap the ☆ on any recipe to star it (★), then tap the
+  **★ Favorites** chip to see only your starred recipes. Favorites are saved
+  in your browser's local storage, so they're kept per device/browser — star
+  a recipe on your phone and it'll be there next time you open the site on
+  that phone, but favorites don't carry over to a different device or browser.
 - **View recipe card** — recipes with a full card on file link straight to it
   in Google Drive.
 
